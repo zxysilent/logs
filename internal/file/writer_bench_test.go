@@ -16,8 +16,8 @@ func BenchmarkWriteNoConsole(b *testing.B) {
 	defer w.Close()
 
 	msg := []byte("time=2026-07-10T12:00:00Z level=INF msg=benchmark payload\n")
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		w.Write(msg)
 	}
 }
@@ -35,8 +35,8 @@ func BenchmarkWriteWithConsole(b *testing.B) {
 	defer func() { os.Stderr = old }()
 
 	msg := []byte("time=2026-07-10T12:00:00Z level=INF msg=benchmark payload\n")
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		w.Write(msg)
 	}
 }
@@ -53,8 +53,7 @@ func BenchmarkRotate(b *testing.B) {
 	w.Write([]byte("time=2026-07-10T12:00:00Z level=INF msg=seed\n"))
 	w.created = time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = w.rotate()
 	}
 }
@@ -66,8 +65,8 @@ func BenchmarkPasename(b *testing.B) {
 	defer w.Close()
 
 	name := "app.2025-06-15-120000.log"
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_, _, _ = w.pasename(name)
+
+	for b.Loop() {
+		w.pasename(name)
 	}
 }

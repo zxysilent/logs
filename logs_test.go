@@ -255,7 +255,7 @@ func BenchmarkParallel(b *testing.B) {
 }
 func BenchmarkLog(b *testing.B) {
 	l := New(nil) // no console/file output
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Info()
 	}
 }
@@ -1435,7 +1435,7 @@ func BenchmarkParallelSpan(b *testing.B) {
 func BenchmarkSimple(b *testing.B) {
 	l := New(io.Discard, WithCaller(false))
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Info("hello world")
 	}
 }
@@ -1443,8 +1443,8 @@ func BenchmarkSimple(b *testing.B) {
 // BenchmarkSimpleCaller measures Info() with caller stack capture.
 func BenchmarkSimpleCaller(b *testing.B) {
 	l := New(io.Discard, WithCaller(true))
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		l.Info("hello world")
 	}
 }
@@ -1452,8 +1452,8 @@ func BenchmarkSimpleCaller(b *testing.B) {
 // BenchmarkInfof measures formatted log output.
 func BenchmarkInfof(b *testing.B) {
 	l := New(io.Discard, WithCaller(false))
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		l.Infof("hello %s", "world")
 	}
 }
@@ -1461,8 +1461,7 @@ func BenchmarkInfof(b *testing.B) {
 // BenchmarkWith5Fields measures With + 5 fields + Info.
 func BenchmarkWith5Fields(b *testing.B) {
 	l := New(io.Discard, WithCaller(false))
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().
 			Str("s", "value").
 			Int("n", 42).
@@ -1476,8 +1475,7 @@ func BenchmarkWith5Fields(b *testing.B) {
 // BenchmarkWith10Fields measures With + 10 fields + Info.
 func BenchmarkWith10Fields(b *testing.B) {
 	l := New(io.Discard, WithCaller(false))
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().
 			Str("s1", "value1").
 			Str("s2", "value2").
@@ -1497,7 +1495,7 @@ func BenchmarkWith10Fields(b *testing.B) {
 func BenchmarkDisabled(b *testing.B) {
 	l := New(io.Discard, WithCaller(false), WithLevel(LevelError)) // Debug will be filtered
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Debug("should be filtered")
 	}
 }
@@ -1506,7 +1504,7 @@ func BenchmarkDisabled(b *testing.B) {
 func BenchmarkDisabledWithFields(b *testing.B) {
 	l := New(io.Discard, WithCaller(false), WithLevel(LevelError))
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().Str("k", "v").Int("n", 1).Debug("filtered")
 	}
 }
@@ -1516,7 +1514,7 @@ func BenchmarkError(b *testing.B) {
 	l := New(io.Discard, WithCaller(false), WithLevel(LevelError))
 	err := errors.New("something went wrong")
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().Err(err).Error("failed")
 	}
 }
@@ -1847,7 +1845,7 @@ var (
 )
 
 func BenchmarkLastSep(b *testing.B) {
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		benchSink = lastSep(benchPath, benchSeps)
 	}
 }

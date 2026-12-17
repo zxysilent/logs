@@ -36,13 +36,13 @@ func TestTraceUniqueness(t *testing.T) {
 }
 
 func BenchmarkTrace(b *testing.B) {
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		trace()
 	}
 }
 
 func BenchmarkTraceId(b *testing.B) {
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		TraceId()
 	}
 }

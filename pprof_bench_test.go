@@ -86,8 +86,8 @@ func BenchmarkInfoDispatchWrapper(b *testing.B) {
 // BenchmarkBasicEmpty 空日志（无字段/无 caller/无 trace）
 func BenchmarkBasicEmpty(b *testing.B) {
 	l := New(discardingWriter{})
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		l.Info()
 	}
 }
@@ -95,8 +95,8 @@ func BenchmarkBasicEmpty(b *testing.B) {
 // BenchmarkBasicString 单字符串消息
 func BenchmarkBasicString(b *testing.B) {
 	l := New(discardingWriter{})
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		l.Info("hello world")
 	}
 }
@@ -104,8 +104,8 @@ func BenchmarkBasicString(b *testing.B) {
 // BenchmarkBasicFormat 格式化消息（无参数）
 func BenchmarkBasicFormat(b *testing.B) {
 	l := New(discardingWriter{})
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		l.Infof("static message")
 	}
 }
@@ -113,8 +113,8 @@ func BenchmarkBasicFormat(b *testing.B) {
 // BenchmarkBasicFormatArgs 格式化消息（带参数）
 func BenchmarkBasicFormatArgs(b *testing.B) {
 	l := New(discardingWriter{})
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for i := 0; b.Loop(); i++ {
 		l.Infof("count=%d name=%s", i, "bench")
 	}
 }
@@ -126,8 +126,8 @@ func BenchmarkBasicFormatArgs(b *testing.B) {
 // BenchmarkCaller 带 caller 信息
 func BenchmarkCaller(b *testing.B) {
 	l := New(discardingWriter{}, WithCaller(true))
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for b.Loop() {
 		l.Info("with caller")
 	}
 }
@@ -140,7 +140,7 @@ func BenchmarkCaller(b *testing.B) {
 func BenchmarkTraceInfo(b *testing.B) {
 	l := New(discardingWriter{}).Trace("mytrace.abcdefgh")
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Info("with trace")
 	}
 }
@@ -153,7 +153,7 @@ func BenchmarkTraceInfo(b *testing.B) {
 func BenchmarkWith1Field(b *testing.B) {
 	l := New(discardingWriter{})
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().Str("key", "value").Info()
 	}
 }
@@ -162,7 +162,7 @@ func BenchmarkWith1Field(b *testing.B) {
 func BenchmarkWith3Fields(b *testing.B) {
 	l := New(discardingWriter{})
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().Str("str", "hello").Int("count", 42).Bool("ok", true).Info()
 	}
 }
@@ -171,7 +171,7 @@ func BenchmarkWith3Fields(b *testing.B) {
 func BenchmarkWith8Fields(b *testing.B) {
 	l := New(discardingWriter{})
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().
 			Str("str", "hello").
 			Int("int", 1024).
@@ -192,7 +192,7 @@ func BenchmarkWith8Fields(b *testing.B) {
 func BenchmarkGroup3Fields(b *testing.B) {
 	l := New(discardingWriter{}).With().Str("app", "myapp").Int("version", 1).Bool("prod", true).Group()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Info("grouped")
 	}
 }
@@ -209,7 +209,7 @@ func BenchmarkGroup8Fields(b *testing.B) {
 		Str("region", "us-east-1").
 		Str("host", "node-42").Group()
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Info("grouped-heavy")
 	}
 }
@@ -222,7 +222,7 @@ func BenchmarkGroup8Fields(b *testing.B) {
 func BenchmarkStringNoEscape(b *testing.B) {
 	l := New(discardingWriter{})
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().Str("key", "simple_ascii_value").Info()
 	}
 }
@@ -231,7 +231,7 @@ func BenchmarkStringNoEscape(b *testing.B) {
 func BenchmarkStringWithSpace(b *testing.B) {
 	l := New(discardingWriter{})
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().Str("key", "value with spaces").Info()
 	}
 }
@@ -240,7 +240,7 @@ func BenchmarkStringWithSpace(b *testing.B) {
 func BenchmarkStringWithEscape(b *testing.B) {
 	l := New(discardingWriter{})
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().Str("key", "value\nwith\"quotes").Info()
 	}
 }
@@ -253,7 +253,7 @@ func BenchmarkStringWithEscape(b *testing.B) {
 func BenchmarkMultiArgs2(b *testing.B) {
 	l := New(discardingWriter{})
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Info("count:", 42, "ok:", true)
 	}
 }
@@ -267,7 +267,7 @@ func BenchmarkWithError(b *testing.B) {
 	l := New(discardingWriter{})
 	err := io.EOF
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().Err(err).Info()
 	}
 }
@@ -281,7 +281,7 @@ func BenchmarkCtx(b *testing.B) {
 	l := New(discardingWriter{})
 	ctx := TraceCtx(context.Background(), "trace-12345")
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.Ctx(ctx).Info()
 	}
 }
@@ -320,7 +320,7 @@ func BenchmarkParallelGroup(b *testing.B) {
 func BenchmarkRealWorld(b *testing.B) {
 	l := New(discardingWriter{}, WithCaller(true)).Trace("svc.api.v1")
 	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		l.With().
 			Str("method", "GET").
 			Int("status", 200).
@@ -338,8 +338,8 @@ func BenchmarkRealWorld(b *testing.B) {
 func BenchmarkBufferPoolPressure(b *testing.B) {
 	l := New(discardingWriter{})
 	msgs := []string{"short", "medium length message here", "a very long message that might cause buffer growth beyond the pool cap"}
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+
+	for i := 0; b.Loop(); i++ {
 		l.Info(msgs[i%3])
 	}
 }
