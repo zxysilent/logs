@@ -11,13 +11,13 @@
 - **结构化字段链**：`With().Str("k","v").Int("n",1).Info()`
 - **命名空间 (Trace)**：`Trace("api").Info()` → `trace=api`
 - **链路追踪**：`TraceCtx` / `TraceId` / `Ctx`
-- **自动劫持标准库** `log`：`New()` 自动转换 stdlog → logfmt（可用 `WithHijack(false)` 关闭）
+- **自动接管标准库** `log` 和 `slog`：包级实例在初始化时接管。`New()` 默认也会接管，可用 `WithHijack(false)` 避免该实例改变标准库配置。
 - **兼容标准库签名**：`Print/Printf/Println`
 - **写入文件**：按天切分，可设最大保留天数/单文件大小；可选控制台输出和按天归档压缩
-- **高性能**：关键路径零分配，`sync.Pool` 复用 buffer
+- **高性能**：快速路径使用 `sync.Pool` 复用 buffer，具体分配取决于字段和格式化方式
 
 > **版本说明**：v0.12.x 需要 **Go 1.24+**。  
-> Go 1.20 用户请使用 **v0.11.x**（`go get github.com/zxysilent/logs@v0.11`）。
+> Go 1.20 用户请使用 **v0.11.x**（`go get github.com/zxysilent/logs@v0.11.x`）。
 
 ---
 
@@ -58,15 +58,14 @@ func main() {
     // === 标准库兼容 ===
     logs.Print("stdlib", "message")                // msg=stdlibmessage
     logs.Printf("stdlib %s", "format")             // msg=stdlib format
-    stdlog.Println("auto hijacked to logfmt")      // New() 自动劫持
+    stdlog.Println("auto hijacked to logfmt")      // 包级实例已接管
 
     // === 自定义实例 (文件输出) ===
     // 自定义实例 caller skip 已自动对齐，若封装在辅助函数中需加 WithSkip(1)
     applog := logs.New(nil,
         logs.WithFile("./logs/app.log"),
-        logs.WithMaxAge(7), logs.WithMaxSize(64),
+        logs.WithMaxAge(14), logs.WithMaxSize(64),
         logs.WithCompress(true),
-        logs.WithLevel(logs.LevelInfo),
     )
     defer applog.Close()
     applog.Info("app started")
@@ -158,7 +157,7 @@ l := logs.New(w,
     logs.WithCaller(true),
     logs.WithSep("/internal", "/"),
     logs.WithSkip(0),
-    logs.WithHijack(true),  // 默认 true，关闭可禁掉 stdlib log 劫持
+    logs.WithHijack(false), // 避免此实例接管 log 和 slog
 )
 
 // 如果自建实例被封装在辅助函数中，需增加 WithSkip(1)
@@ -171,7 +170,7 @@ _ = helper // 调用 helper("msg") 时 caller 指向 helper 的调用者
 
 // 文件输出由 Logger 管理；压缩需显式开启
 fl := logs.New(nil,
-    logs.WithFile("app.log"), logs.WithMaxAge(7), logs.WithMaxSize(64),
+    logs.WithFile("app.log"), logs.WithMaxAge(14), logs.WithMaxSize(64),
     logs.WithCompress(true),
 )
 defer fl.Close()
@@ -185,7 +184,7 @@ l.Clone(trace ...string) *Logger // 纯复制（无参）或追加 trace（有�
 
 请将 `WithFile` 放在 `WithMaxAge`、`WithMaxSize`、`WithConsole` 和 `WithCompress` 之前。尚未配置文件时，这些选项会被忽略。
 
-`WithCompress(true)` 会将超过 `min(7, max(1, maxage/2))` 天的备份按天打包为 `.tar.gz`。该功能默认关闭，后台清理/归档会在下一次跨日写入时触发。
+`WithCompress(true)` 将最近 7 个自然日（含当天）之外的备份按天打包为 `.tar.gz`。该功能默认关闭，仅在 `maxage > 7` 时启用归档。清理和归档在跨日写入时异步触发。
 
 ### 命名空间 / 子 Logger
 
@@ -263,7 +262,7 @@ base.With().Int("step", 2).Info("step")
 
 ```go
 ctx := logs.TraceCtx(context.Background())          // 生成新 trace
-ctx := logs.TraceCtx(context.Background(), "myid")  // 使用指定 id
+ctx = logs.TraceCtx(context.Background(), "myid")   // 使用指定 id
 ctx = logs.TraceCtx(ctx, "child")                   // 追加 → myid.child
 ctx = logs.TraceCtx(ctx)                            // 复用已有 trace
 traceId := logs.TraceOf(ctx)                        // 读取 trace
@@ -273,16 +272,18 @@ id := logs.TraceId()                                // 独立生成 trace id
 ### 标准库集成
 
 ```go
-// 自动劫持 — New() 调用 hijackstd()，stdlog → logfmt
+// New() 默认接管 log 和 slog，将输出转换为 logfmt
 // prefix 自动作为日志 namespace
 stdlog.SetPrefix("myprefix")
-_ = logs.New(nil)             // hijack 读取 prefix → trace=myprefix
-stdlog.Println("hello")       // output: trace=myprefix level=INF msg=hello
+_ = logs.New(os.Stderr)       // 接管时读取 prefix → trace=myprefix
+stdlog.Println("hello")       // 输出包含 level=INF trace=myprefix msg=hello
 
 // Print 兼容 — 包级 Print/Printf/Println → logfmt
 logs.Print("a", "b")          // msg=ab
 logs.Printf("%s:%d", "k", 1)  // msg=k:1
 ```
+
+默认接管后可直接调用 `slog.Info`。需要单独的 `slog.Logger` 时，可使用 `slog.New(logger.SlogHandler())`。
 
 ---
 
@@ -296,7 +297,7 @@ time=2026-01-01T12:00:00.000 level=ERR trace=api error="something failed" msg="r
 
 - `time` / `level` 始终存在
 - `trace` — 有链路/命名空间时存在
-- `caller` — 开启 `SetCaller(true)` 时存在（`file:line`）
+- `caller` — 开启 `SetCaller(true)` 或 `WithCaller(true)` 时存在（`file:line`）
 - `error` — 调用 `Err/IfErr` 时存在
 
 ---

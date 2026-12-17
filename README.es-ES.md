@@ -9,13 +9,13 @@
 - **Cadenas de campos estructurados**: `With().Str("k","v").Int("n",1).Info()`
 - **Espacio de nombres (Trace)**: `Trace("api").Info()` → `trace=api`
 - **Traza distribuida**: `TraceCtx` / `TraceId` / `Ctx`
-- **Secuestro automático de stdlib** `log`: `New()` convierte stdlog → logfmt automáticamente
+- **Integración automática con stdlib**: la instancia global redirige `log` y `slog` al inicializarse. `New()` también los redirige por defecto.
 - **Firmas compatibles con stdlib**: `Print/Printf/Println`
 - **Salida a archivo**: rotación diaria, edad máxima/tamaño configurables, espejo opcional a consola y compresión de archivos por día
-- **Alto rendimiento**: ruta rápida sin asignación, reutilización de búfer `sync.Pool`
+- **Alto rendimiento**: reutilización de búferes mediante `sync.Pool`. Las asignaciones dependen de los campos y del formato.
 
 > **Nota de versión**: v0.12.x requiere **Go 1.24+**.  
-> Los usuarios de Go 1.20 deben usar **v0.11.x** (`go get github.com/zxysilent/logs@v0.11`).
+> Los usuarios de Go 1.20 deben usar **v0.11.x** (`go get github.com/zxysilent/logs@v0.11.x`).
 
 ---
 
@@ -56,7 +56,7 @@ func main() {
     // === Compatibilidad con stdlib ===
     logs.Print("stdlib", "message")                // msg=stdlibmessage
     logs.Printf("stdlib %s", "format")             // msg=stdlib format
-    stdlog.Println("auto hijacked to logfmt")      // secuestrado por New()
+    stdlog.Println("auto hijacked to logfmt")      // redirigido por la instancia global
 
     // === Instancia personalizada (salida a archivo) ===
     // Las instancias personalizadas tienen el salto de llamante correcto; agregue WithSkip(1) si está envuelto en un helper
@@ -64,7 +64,6 @@ func main() {
         logs.WithFile("./logs/app.log"),
         logs.WithMaxAge(64), logs.WithMaxSize(64),
         logs.WithCompress(true),
-        logs.WithLevel(logs.LevelInfo),
     )
     defer applog.Close()
     applog.Info("app started")
@@ -157,7 +156,7 @@ l := logs.New(w,
     logs.WithCaller(true),
     logs.WithSep("/internal", "/"),
     logs.WithSkip(0),
-    logs.WithHijack(true),  // por defecto true; false para deshabilitar el secuestro de stdlib
+    logs.WithHijack(false), // conserva la configuración actual de log y slog
 )
 
 // Si su instancia personalizada está envuelta en un helper, agregue WithSkip(1) para que el llamante
@@ -184,7 +183,7 @@ l.Clone(trace ...string) *Logger  // copiar (sin args) o agregar trace
 
 Coloque `WithFile` antes de `WithMaxAge`, `WithMaxSize`, `WithConsole` y `WithCompress`. Estas opciones se ignoran hasta configurar un archivo.
 
-`WithCompress(true)` empaqueta cada día cerrado anterior a 7 días naturales (hoy incluido) en un único `<name>.<YYYY-MM-DD>-<hhmmss>.tar.gz`, donde la fecha es el día archivado y la hora el momento en que se ejecutó la limpieza. Está desactivado por defecto, solo actúa cuando `maxage > 7`, y la limpieza se dispara en la primera escritura que cruza el día. La retención elimina copias y archivos por día natural completo, así que un fichero puede durar hasta un día más que `maxage`, pero nunca se borra antes.
+`WithCompress(true)` archiva por día las copias anteriores a los últimos 7 días naturales, incluido hoy. El archivo está desactivado por defecto y solo se realiza cuando `maxage > 7`. Una escritura que cruza el día inicia la limpieza y el archivado en segundo plano. La retención elimina días naturales completos.
 
 ### Espacio de Nombres / sub-Logger
 
@@ -260,7 +259,7 @@ base.With().Int("step", 2).Info("step")
 
 ```go
 ctx := logs.TraceCtx(context.Background())          // generar nueva traza
-ctx := logs.TraceCtx(context.Background(), "myid")  // usar id especificado
+ctx = logs.TraceCtx(context.Background(), "myid")   // usar id especificado
 ctx = logs.TraceCtx(ctx, "child")                   // agregar → myid.child
 ctx = logs.TraceCtx(ctx)                            // reutilizar traza existente
 traceId := logs.TraceOf(ctx)                        // leer traza
@@ -270,16 +269,18 @@ id := logs.TraceId()                                  // generar id independient
 ### Integración con stdlib
 
 ```go
-// Auto-secuestro — New() llama a hijackstd(), convirtiendo stdlog → logfmt
+// New() redirige log y slog a logfmt por defecto
 // prefix se captura como espacio de nombres de log
 stdlog.SetPrefix("myprefix")
-_ = logs.New(nil)             // hijack lee prefix → trace=myprefix
-stdlog.Println("hello")       // salida: trace=myprefix level=INF msg=hello
+_ = logs.New(os.Stderr)       // captura prefix → trace=myprefix
+stdlog.Println("hello")       // la salida incluye level=INF trace=myprefix msg=hello
 
 // Compatibilidad Print — Print/Printf/Println a nivel de paquete → logfmt
 logs.Print("a", "b")          // msg=ab
 logs.Printf("%s:%d", "k", 1)  // msg=k:1
 ```
+
+Tras la redirección se puede usar `slog.Info` directamente. Para un `slog.Logger` independiente, use `slog.New(logger.SlogHandler())`.
 
 ---
 
@@ -293,7 +294,7 @@ time=2026-01-01T12:00:00.000 level=ERR trace=api error="something failed" msg="r
 
 - `time` / `level` siempre presentes
 - `trace` — presente cuando se usa trazado/espacio de nombres
-- `caller` — presente cuando `SetCaller(true)` está establecido (`archivo:línea`)
+- `caller` — presente con `SetCaller(true)` o `WithCaller(true)` (`archivo:línea`)
 - `error` — presente cuando se llama a `Err/IfErr`
 
 ---

@@ -43,7 +43,8 @@ func WithCaller(b bool) Option {
 	return func(c *config) { c.caller = b }
 }
 
-// WithHijack sets whether to hijack standard library log output.
+// WithHijack sets whether New redirects the default log and slog output to this Logger.
+// It defaults to true. False leaves the existing standard library configuration unchanged.
 func WithHijack(b bool) Option {
 	return func(c *config) { c.hijack = b }
 }
@@ -83,8 +84,8 @@ func WithConsole(b bool) Option {
 	return func(c *config) { c.setConsole(b) }
 }
 
-// WithCompress sets whether to archive rotated backups older than the
-// compress threshold into per-day tar.gz files.
+// WithCompress enables daily tar.gz archives for backups outside the seven-day
+// uncompressed window. Archiving runs on a day-crossing write when maxage > 7.
 func WithCompress(b bool) Option {
 	return func(c *config) { c.setCompress(b) }
 }

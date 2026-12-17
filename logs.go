@@ -71,9 +71,9 @@ func SetConsole(b bool) {
 	l.cfg.setConsole(b)
 }
 
-// SetCompress sets whether to archive rotated backups older than the
-// compress threshold (min(7, max(1, maxage/2)) days) into per-day
-// tar.gz files. Only takes effect when a file writer is active (SetFile).
+// SetCompress enables daily tar.gz archives for backups outside the seven-day
+// uncompressed window. Archiving runs on a day-crossing write when maxage > 7.
+// It only takes effect when a file writer is active (SetFile).
 func SetCompress(b bool) {
 	l.cfg.setCompress(b)
 }

@@ -11,13 +11,13 @@ Requires Go 1.24 or newer.
 - **Structured field chains**: `With().Str("k","v").Int("n",1).Info()`
 - **Namespace (Trace)**: `Trace("api").Info()` → `trace=api`
 - **Distributed tracing**: `TraceCtx` / `TraceId` / `Ctx`
-- **Auto-hijack stdlib** `log`: `New()` converts stdlog → logfmt automatically
+- **Automatic stdlib integration**: the package-level logger redirects `log` and `slog` at initialization. `New()` also redirects them by default.
 - **Stdlib-compatible signatures**: `Print/Printf/Println`
 - **File output**: daily rotation, configurable max age/size, optional console mirroring and per-day archive compression
-- **High performance**: zero-allocation fast path, `sync.Pool` buffer reuse
+- **High performance**: `sync.Pool` buffer reuse on the fast path. Allocations depend on the fields and formatting used.
 
 > **Version note**: v0.12.x requires **Go 1.24+**.  
-> Go 1.20 users should use **v0.11.x** (`go get github.com/zxysilent/logs@v0.11`).
+> Go 1.20 users should use **v0.11.x** (`go get github.com/zxysilent/logs@v0.11.x`).
 
 ---
 
@@ -58,15 +58,14 @@ func main() {
     // === Stdlib compatibility ===
     logs.Print("stdlib", "message")                // msg=stdlibmessage
     logs.Printf("stdlib %s", "format")             // msg=stdlib format
-    stdlog.Println("auto hijacked to logfmt")      // hijacked by New()
+    stdlog.Println("auto hijacked to logfmt")      // redirected by the package-level logger
 
     // === Custom instance (file output) ===
     // Custom instances have correct caller skip; add WithSkip(1) if wrapped in a helper
     applog := logs.New(nil,
         logs.WithFile("./logs/app.log"),
-        logs.WithMaxAge(7), logs.WithMaxSize(64),
+        logs.WithMaxAge(14), logs.WithMaxSize(64),
         logs.WithCompress(true),
-        logs.WithLevel(logs.LevelInfo),
     )
     defer applog.Close()
     applog.Info("app started")
@@ -159,7 +158,7 @@ l := logs.New(w,
     logs.WithCaller(true),
     logs.WithSep("/internal", "/"),
     logs.WithSkip(0),
-    logs.WithHijack(true),  // default true; false to disable stdlib hijack
+    logs.WithHijack(false), // leave the existing log and slog configuration unchanged
 )
 
 // If your custom instance is wrapped in a helper, add WithSkip(1) so caller
@@ -172,7 +171,7 @@ _ = helper // caller(file:line) points to the caller of helper("msg")
 
 // File output is managed by the Logger; compression is opt-in
 fl := logs.New(nil,
-    logs.WithFile("app.log"), logs.WithMaxAge(7), logs.WithMaxSize(64),
+    logs.WithFile("app.log"), logs.WithMaxAge(14), logs.WithMaxSize(64),
     logs.WithCompress(true),
 )
 defer fl.Close()
@@ -186,7 +185,7 @@ l.Clone(trace ...string) *Logger  // copy (no args) or append trace
 
 Place `WithFile` before `WithMaxAge`, `WithMaxSize`, `WithConsole`, and `WithCompress`. These settings are ignored until a file is configured.
 
-`WithCompress(true)` archives backups older than `min(7, max(1, maxage/2))` days into per-day `.tar.gz` files. Archiving is disabled by default and the background sweep runs on the next day-crossing write.
+`WithCompress(true)` archives backups outside the most recent seven calendar days, including today, into per-day `.tar.gz` files. Archiving is disabled by default and runs only when `maxage > 7`. A day-crossing write triggers the background sweep.
 
 ### Namespace / sub-Logger
 
@@ -265,7 +264,7 @@ base.With().Int("step", 2).Info("step")
 
 ```go
 ctx := logs.TraceCtx(context.Background())          // generate new trace
-ctx := logs.TraceCtx(context.Background(), "myid")  // use specified id
+ctx = logs.TraceCtx(context.Background(), "myid")   // use specified id
 ctx = logs.TraceCtx(ctx, "child")                   // append → myid.child
 ctx = logs.TraceCtx(ctx)                            // reuse existing trace
 traceId := logs.TraceOf(ctx)                        // read trace
@@ -275,16 +274,18 @@ id := logs.TraceId()                                // generate standalone id
 ### Stdlib Integration
 
 ```go
-// Auto-hijack — New() calls hijackstd(), converting stdlog → logfmt
+// New() redirects log and slog to logfmt by default
 // prefix is captured as log namespace
 stdlog.SetPrefix("myprefix")
-_ = logs.New(nil)             // hijack reads prefix → trace=myprefix
-stdlog.Println("hello")       // output: trace=myprefix level=INF msg=hello
+_ = logs.New(os.Stderr)       // captures prefix as trace=myprefix
+stdlog.Println("hello")       // output includes level=INF trace=myprefix msg=hello
 
 // Print compat — package-level Print/Printf/Println → logfmt
 logs.Print("a", "b")          // msg=ab
 logs.Printf("%s:%d", "k", 1)  // msg=k:1
 ```
+
+After redirection, call `slog.Info` directly. For a separate `slog.Logger`, use `slog.New(logger.SlogHandler())`.
 
 ---
 
@@ -298,7 +299,7 @@ time=2026-01-01T12:00:00.000 level=ERR trace=api error="something failed" msg="r
 
 - `time` / `level` always present
 - `trace` — present when tracing/namespace is used
-- `caller` — present when `SetCaller(true)` is set (`file:line`)
+- `caller` — present when `SetCaller(true)` or `WithCaller(true)` is set (`file:line`)
 - `error` — present when `Err/IfErr` is called
 
 ---

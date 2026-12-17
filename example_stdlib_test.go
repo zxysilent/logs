@@ -11,11 +11,10 @@ import (
 	"github.com/zxysilent/logs"
 )
 
-// The global logger is initialized with New(os.Stderr), which calls hijackstd().
-// After that, all stdlib log output is converted to logfmt and respects the
-// logs level/caller settings.
+// The package-level logger is initialized with New(os.Stderr), which redirects
+// the default log and slog output through the logs configuration.
 
-// Example: stdlib log is automatically hijacked into logfmt.
+// Example: the package-level logger redirects stdlib log into logfmt.
 func Example_stdlibHijack() {
 	stdlog.Println("hello from stdlib log")
 	// Output:
@@ -38,11 +37,11 @@ func Example_stdlibHijackCaller() {
 	// Output:
 }
 
-// Example: stdlib prefix set before New becomes the log namespace.
+// Example: the stdlib prefix set before New becomes the log namespace.
 func Example_stdlibHijackPrefix() {
 	// Set stdlib prefix before creating the logger
 	stdlog.SetPrefix("myprefix")
-	l := logs.New(os.Stderr, logs.WithCaller(false)) // hijackstd reads prefix as namespace
+	l := logs.New(os.Stderr, logs.WithCaller(false)) // New captures the stdlib prefix
 	_ = l
 	defer stdlog.SetPrefix("") // restore
 
@@ -59,12 +58,8 @@ func Example_stdlibPrintCompat() {
 	// Output:
 }
 
-// Example: use the package-level logs config as slog's default handler.
+// Example: slog uses the package-level logs config by default.
 func Example_slogDefault() {
-	previous := slog.Default()
-	defer slog.SetDefault(previous)
-
-	slog.SetDefault(slog.New(logs.SlogHandler()))
 	slog.Info("request handled", "method", "GET", "status", 200)
 	// Output:
 }

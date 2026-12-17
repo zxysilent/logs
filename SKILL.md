@@ -7,7 +7,7 @@ alwaysApply: false
 
 # github.com/zxysilent/logs — Structured Logging for Go
 
-High-performance structured logging library. Four log levels aligned with `log/slog` (-4/0/4/8), zero-allocation field chains, `sync.Pool` buffer reuse, file rotation, and automatic stdlib log hijacking.
+Structured logging with four levels aligned with `log/slog` (-4/0/4/8), `sync.Pool` buffer reuse, file rotation, and automatic `log` and `slog` redirection.
 
 ## Quick Reference
 
@@ -102,7 +102,8 @@ l.Ctx(ctx).Info("traced")                              // Log with trace
 ```go
 logs.Print("a", "b")          // msg=ab (joins args)
 logs.Printf("%s:%d", "k", 1)  // msg=k:1
-// New() automatically hijacks stdlog → logfmt
+// The package-level logger redirects log and slog automatically.
+// New() also redirects them unless WithHijack(false) is set.
 ```
 
 ### Parse Level from String
@@ -115,7 +116,7 @@ lv := logs.ParseLevel("WARN")   // LevelWarn
 
 ### Logger Construction (immutable)
 ```go
-New(w, WithLevel(LevelDebug), WithCaller(true), WithSep("/internal", "/"), WithSkip(0), WithHijack(true))
+New(w, WithLevel(LevelDebug), WithCaller(true), WithSep("/internal", "/"), WithSkip(0), WithHijack(false))
 ```
 
 ### Package-level (mutable, for simple apps)
@@ -137,7 +138,7 @@ Place WithFile before file settings. Settings are ignored when no file is config
 - Moving from `logs.Info()` to `l.Info()` keeps the same caller depth (method-value binding)
 - Level defaults to `LevelInfo` — don't pass `WithLevel(LevelInfo)` unnecessarily
 - Caller defaults to `false` in `New()` — explicit `WithCaller(true)` required
-- `WithHijack` defaults to `true` — stdlib log is automatically hijacked by `New()`
+- `WithHijack` defaults to `true` — `New()` redirects both `log` and `slog`. Setting it to `false` preserves their current configuration.
 - `LevelMute` stringifies to `"OFF"`
 - **Custom instances**: if you wrap the logger in a helper function, add `WithSkip(1)` so caller points to the actual call site
 

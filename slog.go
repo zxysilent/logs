@@ -23,13 +23,7 @@ func slogLevelString(lv slog.Level) string {
 	}
 }
 
-// slogHandler adapts the logs library as a slog.Handler, writing key=value
-// logfmt output through the configured writer.
-//
-// Usage:
-//
-//	logger := slog.New(logs.SlogHandler())
-//	logger.Info("hello", "key", "value")
+// slogHandler writes slog records in logfmt format using the shared config.
 type slogHandler struct {
 	cfg   *config
 	group string
@@ -37,12 +31,14 @@ type slogHandler struct {
 }
 
 // SlogHandler returns a handler backed by the package-level logs config.
+// The default slog logger already uses this handler when logs hijacking is enabled.
+// Use it when configuring a separate slog.Logger.
 func SlogHandler() slog.Handler {
 	return l.SlogHandler()
 }
 
-// SlogHandler returns a slog.Handler that writes through this Logger's config,
-// inheriting level, caller, and separator settings.
+// SlogHandler returns a handler for a separate slog.Logger that writes through
+// this Logger's config, inheriting level, caller, and separator settings.
 func (l *Logger) SlogHandler() slog.Handler {
 	return &slogHandler{cfg: l.cfg}
 }
