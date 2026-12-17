@@ -60,13 +60,13 @@ func main() {
 
     // === Instancia personalizada (salida a archivo) ===
     // Las instancias personalizadas tienen el salto de llamante correcto; agregue WithSkip(1) si está envuelto en un helper
-    w, closeFn := logs.NewFile(
-        "./logs/app.log",
+    applog := logs.New(nil,
+        logs.WithFile("./logs/app.log"),
         logs.WithMaxAge(64), logs.WithMaxSize(64),
-        logs.WithConsole(true), logs.WithCompress(true),
+        logs.WithCompress(true),
+        logs.WithLevel(logs.LevelInfo),
     )
-    defer closeFn()
-    applog := logs.New(w, logs.WithLevel(logs.LevelInfo))
+    defer applog.Close()
     applog.Info("app started")
 }
 ```
@@ -151,6 +151,7 @@ Un logger `New` se configura una sola vez mediante opciones funcionales y es **i
 
 ```go
 // Construir con opciones (out=nil significa Descartar)
+w := os.Stderr
 l := logs.New(w,
     logs.WithLevel(logs.LevelDebug),
     logs.WithCaller(true),
@@ -167,14 +168,12 @@ helper := func(msg string) {
 _ = logs.New(w, logs.WithCaller(true), logs.WithSkip(1))
 _ = helper // caller(file:line) apunta al llamante de helper("msg")
 
-// Salida a archivo: NewFile devuelve el Writer + un control de cierre; la compresión es opcional
-w, closeFn := logs.NewFile(
-    "app.log",
-    logs.WithMaxAge(64), logs.WithMaxSize(64),
-    logs.WithConsole(true), logs.WithCompress(true),
+// El Logger administra la salida a archivo; la compresión es opcional
+fl := logs.New(nil,
+    logs.WithFile("app.log"), logs.WithMaxAge(64), logs.WithMaxSize(64),
+    logs.WithCompress(true),
 )
-defer closeFn()
-fl := logs.New(w)
+defer fl.Close()
 l.Debug(...)  l.Debugf(...)  l.Info(...)  l.Infof(...)
 l.Warn(...)   l.Warnf(...)   l.Error(...) l.Errorf(...)
 l.Print(...)  l.Println(...) l.Printf(...)
@@ -182,6 +181,8 @@ l.With(trace ...string) *fielder   l.Ctx(ctx) *fielder
 l.Trace(trace string) *Logger      // sub-logger con espacio de nombres (comparte la configuración raíz)
 l.Clone(trace ...string) *Logger  // copiar (sin args) o agregar trace
 ```
+
+Coloque `WithFile` antes de `WithMaxAge`, `WithMaxSize`, `WithConsole` y `WithCompress`. Estas opciones se ignoran hasta configurar un archivo.
 
 `WithCompress(true)` empaqueta cada día cerrado anterior a 7 días naturales (hoy incluido) en un único `<name>.<YYYY-MM-DD>-<hhmmss>.tar.gz`, donde la fecha es el día archivado y la hora el momento en que se ejecutó la limpieza. Está desactivado por defecto, solo actúa cuando `maxage > 7`, y la limpieza se dispara en la primera escritura que cruza el día. La retención elimina copias y archivos por día natural completo, así que un fichero puede durar hasta un día más que `maxage`, pero nunca se borra antes.
 

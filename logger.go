@@ -4,8 +4,6 @@ import (
 	"context"
 	"io"
 	"strings"
-
-	"github.com/zxysilent/logs/internal/file"
 )
 
 // Log level (aligned with log/slog numeric values).
@@ -77,7 +75,7 @@ type Logger struct {
 // New creates an immutable Logger with the given output and options.
 // All configuration is applied once at construction time; the returned Logger
 // has no Set* methods — for runtime reconfiguration use the package-level
-// default instance (logs.SetLevel etc.) but prefer NewFile+New for new apps.
+// default instance (logs.SetLevel etc.). Use WithFile for file output.
 func New(out io.Writer, opts ...Option) *Logger {
 	if out == nil {
 		out = io.Discard
@@ -100,13 +98,10 @@ func New(out io.Writer, opts ...Option) *Logger {
 	return l
 }
 
-// NewFile opens a log file writer, returning the Writer and its close handle.
-func NewFile(path string, opts ...FileOption) (io.Writer, func() error) {
-	fw := file.New(path)
-	for _, opt := range opts {
-		opt(fw)
-	}
-	return fw, fw.Close
+// Close closes the file output shared by this Logger and its children.
+// It is safe to call more than once. Other output writers are left open.
+func (l *Logger) Close() error {
+	return l.cfg.close()
 }
 
 // preb wraps the frozen preset fields into a temporary *buffer for reuse by print/printf.

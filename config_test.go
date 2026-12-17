@@ -3,6 +3,8 @@ package logs
 import (
 	"bytes"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -87,23 +89,26 @@ func TestSetFile(t *testing.T) {
 	Info("to file")
 }
 
-// TestNewFile verifies NewFile returns a Writer plus an idempotent close handle.
-func TestNewFile(t *testing.T) {
+// TestWithFile verifies file output and idempotent closing.
+func TestWithFile(t *testing.T) {
 	dir := t.TempDir()
-	w, closeFn := NewFile(dir+"/app.log", WithMaxAge(7), WithMaxSize(2), WithConsole(false))
-	l := New(w)
+	l := New(nil, WithFile(dir+"/app.log"), WithMaxAge(7), WithMaxSize(2), WithConsole(false), WithHijack(false))
 	l.Info("hello file")
 
 	// close handle works and is idempotent (multiple calls → nil, no panic).
-	if err := closeFn(); err != nil {
+	if err := l.Clone("child").Close(); err != nil {
 		t.Fatalf("first close error: %v", err)
 	}
-	if err := closeFn(); err != nil {
+	if err := l.Close(); err != nil {
 		t.Fatalf("second close should be a no-op nil, got: %v", err)
 	}
 	// writer is closed: further writes fail.
-	if _, err := w.Write([]byte("after\n")); err == nil {
+	if _, err := l.cfg.out.Write([]byte("after\n")); err == nil {
 		t.Fatal("expected error writing to a closed file writer")
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "app.log"))
+	if err != nil || !bytes.Contains(data, []byte("hello file")) {
+		t.Fatalf("file output = %q, error = %v", data, err)
 	}
 }
 

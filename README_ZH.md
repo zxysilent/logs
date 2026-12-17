@@ -62,13 +62,13 @@ func main() {
 
     // === 自定义实例 (文件输出) ===
     // 自定义实例 caller skip 已自动对齐，若封装在辅助函数中需加 WithSkip(1)
-    w, closeFn := logs.NewFile(
-        "./logs/app.log",
+    applog := logs.New(nil,
+        logs.WithFile("./logs/app.log"),
         logs.WithMaxAge(7), logs.WithMaxSize(64),
-        logs.WithConsole(true), logs.WithCompress(true),
+        logs.WithCompress(true),
+        logs.WithLevel(logs.LevelInfo),
     )
-    defer closeFn()
-    applog := logs.New(w, logs.WithLevel(logs.LevelInfo))
+    defer applog.Close()
     applog.Info("app started")
 }
 ```
@@ -152,6 +152,7 @@ logs.Clone(trace ...string) *Logger  // 纯复制（无参）或追加 trace（�
 
 ```go
 // 用选项构造（out 为 nil 时 Discard）
+w := os.Stderr
 l := logs.New(w,
     logs.WithLevel(logs.LevelDebug),
     logs.WithCaller(true),
@@ -168,14 +169,12 @@ helper := func(msg string) {
 _ = logs.New(w, logs.WithCaller(true), logs.WithSkip(1))
 _ = helper // 调用 helper("msg") 时 caller 指向 helper 的调用者
 
-// 文件输出：NewFile 返回 Writer + 关闭句柄；压缩需显式开启
-w, closeFn := logs.NewFile(
-    "app.log",
-    logs.WithMaxAge(7), logs.WithMaxSize(64),
-    logs.WithConsole(true), logs.WithCompress(true),
+// 文件输出由 Logger 管理；压缩需显式开启
+fl := logs.New(nil,
+    logs.WithFile("app.log"), logs.WithMaxAge(7), logs.WithMaxSize(64),
+    logs.WithCompress(true),
 )
-defer closeFn()
-fl := logs.New(w)
+defer fl.Close()
 l.Debug(...)  l.Debugf(...)  l.Info(...)  l.Infof(...)
 l.Warn(...)   l.Warnf(...)   l.Error(...) l.Errorf(...)
 l.Print(...)  l.Println(...) l.Printf(...)
@@ -183,6 +182,8 @@ l.With(trace ...string) *fielder   l.Ctx(ctx) *fielder
 l.Trace(trace string) *Logger      // 命名空间子 Logger（共享根配置）
 l.Clone(trace ...string) *Logger // 纯复制（无参）或追加 trace（有参），共享根配置
 ```
+
+请将 `WithFile` 放在 `WithMaxAge`、`WithMaxSize`、`WithConsole` 和 `WithCompress` 之前。尚未配置文件时，这些选项会被忽略。
 
 `WithCompress(true)` 会将超过 `min(7, max(1, maxage/2))` 天的备份按天打包为 `.tar.gz`。该功能默认关闭，后台清理/归档会在下一次跨日写入时触发。
 

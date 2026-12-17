@@ -46,10 +46,9 @@ l := logs.New(w, logs.WithLevel(logs.LevelDebug), logs.WithCaller(true))
 // If your custom logger is wrapped in a helper function, add WithSkip(1):
 l := logs.New(w, logs.WithCaller(true), logs.WithSkip(1))
 
-// File output: NewFile returns Writer + close handle
-w, closeFn := logs.NewFile("./app.log", logs.WithMaxAge(7), logs.WithMaxSize(64), logs.WithConsole(false))
-defer closeFn()
-l := logs.New(w)
+// File output managed by the Logger
+l := logs.New(nil, logs.WithFile("./app.log"), logs.WithMaxAge(7), logs.WithMaxSize(64), logs.WithConsole(false))
+defer l.Close()
 ```
 
 ### Write Logs
@@ -123,13 +122,15 @@ New(w, WithLevel(LevelDebug), WithCaller(true), WithSep("/internal", "/"), WithS
 ```go
 SetLevel(LevelDebug)  SetCaller(true)  SetSep("/")  SetSkip(0)
 SetOutput(w)  SetFile("./app.log")  SetMaxAge(7)  SetMaxSize(64)
-SetConsole(true)  SetTrace("trace-id")  Close()
+SetConsole(false)  SetTrace("trace-id")  Close()
 ```
 
 ### File Options
 ```go
-NewFile(path, WithMaxAge(days), WithMaxSize(MiB), WithConsole(bool))
+WithFile(path), WithMaxAge(days), WithMaxSize(MiB), WithConsole(bool)
 ```
+
+Place WithFile before file settings. Settings are ignored when no file is configured.
 
 ## Defaults to Know
 - **Prefer the package-level default instance** — caller skip is already correct
