@@ -259,9 +259,9 @@ func BenchmarkLog(b *testing.B) {
 	}
 }
 
-// TestNewFileCompressOption verifies the WithCompress FileOption wires through:
+// TestWithFileCompressOption verifies that WithCompress is applied:
 // a day-crossing write sweeps leftover old backups into a tar.gz archive.
-func TestNewFileCompressOption(t *testing.T) {
+func TestWithFileCompressOption(t *testing.T) {
 	dir := t.TempDir()
 	oldDay := time.Now().AddDate(0, 0, -9)
 	backup := filepath.Join(dir, "app."+oldDay.Format("2006-01-02-150405")+".log")
@@ -269,8 +269,9 @@ func TestNewFileCompressOption(t *testing.T) {
 		t.Fatalf("create backup failed: %v", err)
 	}
 
-	w, closeFn := NewFile(filepath.Join(dir, "app.log"), WithConsole(false), WithCompress(true))
-	defer closeFn()
+	l := New(nil, WithFile(filepath.Join(dir, "app.log")), WithConsole(false), WithCompress(true), WithHijack(false))
+	defer l.Close()
+	w := l.cfg.out
 
 	// Two writes with different dates trigger the day-crossing sweep.
 	today := time.Now().Format("2006-01-02")
@@ -338,9 +339,8 @@ func readTarGz(t *testing.T, path string) map[string]string {
 }
 
 func BenchmarkParallelFile(b *testing.B) {
-	w, closeFn := NewFile("./logs/app.log", WithConsole(false))
-	defer closeFn()
-	logger := New(w)
+	logger := New(nil, WithFile("./logs/app.log"), WithConsole(false), WithHijack(false))
+	defer logger.Close()
 	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {

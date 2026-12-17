@@ -4,8 +4,6 @@ import (
 	"context"
 	"io"
 	"strings"
-
-	"github.com/zxysilent/logs/internal/file"
 )
 
 // Log level (aligned with log/slog numeric values).
@@ -77,7 +75,8 @@ type Logger struct {
 // New creates an immutable Logger with the given output and options.
 // All configuration is applied once at construction time; the returned Logger
 // has no Set* methods — for runtime reconfiguration use the package-level
-// default instance (logs.SetLevel etc.) but prefer NewFile+New for new apps.
+// default instance (logs.SetLevel etc.). Use WithFile for file output.
+// New redirects the standard log output by default. WithHijack(false) leaves it unchanged.
 func New(out io.Writer, opts ...Option) *Logger {
 	if out == nil {
 		out = io.Discard
@@ -100,13 +99,10 @@ func New(out io.Writer, opts ...Option) *Logger {
 	return l
 }
 
-// NewFile opens a log file writer, returning the Writer and its close handle.
-func NewFile(path string, opts ...FileOption) (io.Writer, func() error) {
-	fw := file.New(path)
-	for _, opt := range opts {
-		opt(fw)
-	}
-	return fw, fw.Close
+// Close closes the file output shared by this Logger and its children.
+// Other output writers are left open.
+func (l *Logger) Close() error {
+	return l.cfg.close()
 }
 
 // preb wraps the frozen preset fields into a temporary *buffer for reuse by print/printf.
@@ -144,10 +140,10 @@ func (l *Logger) Clone(trace ...string) *Logger {
 	return c
 }
 
-// With 派生一次性 fielder：emit 一次后自动归还池中，二次调用安全但字段已清空；
+// With 派生一次性 fielder，调用终结方法后归还池中，不可再次使用。
 // 需要在多行复用字段请用 Group。
-// With derives a one-time fielder recycled after one emit; a second emit is safe
-// but carries no fields. Use Group to reuse the fields.
+// With derives a single-use fielder recycled after a terminal call.
+// Use Group to reuse the fields.
 func (l *Logger) With(trace ...string) *fielder {
 	f := getfl()
 	f.cfg = l.cfg

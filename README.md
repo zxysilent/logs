@@ -59,13 +59,12 @@ func main() {
 
     // === Custom instance (file output) ===
     // Custom instances have correct caller skip; add WithSkip(1) if wrapped in a helper
-    w, closeFn := logs.NewFile(
-        "./logs/app.log",
+    applog := logs.New(nil,
+        logs.WithFile("./logs/app.log"),
         logs.WithMaxAge(64), logs.WithMaxSize(64),
-        logs.WithConsole(true), logs.WithCompress(true),
+        logs.WithCompress(true),
     )
-    defer closeFn()
-    applog := logs.New(w, logs.WithLevel(logs.LevelInfo))
+    defer applog.Close()
     applog.Info("app started")
 }
 ```
@@ -166,14 +165,13 @@ helper := func(msg string) {
 _ = logs.New(w, logs.WithCaller(true), logs.WithSkip(1))
 _ = helper // caller(file:line) points to the caller of helper("msg")
 
-// File output: NewFile returns the Writer + a close handle; compression is opt-in
-w, closeFn := logs.NewFile(
-    "app.log",
+// File output is managed by the Logger; compression is opt-in
+fl := logs.New(nil,
+    logs.WithFile("app.log"),
     logs.WithMaxAge(64), logs.WithMaxSize(64),
-    logs.WithConsole(true), logs.WithCompress(true),
+    logs.WithCompress(true),
 )
-defer closeFn()
-fl := logs.New(w)
+defer fl.Close()
 l.Debug(...)  l.Debugf(...)  l.Info(...)  l.Infof(...)
 l.Warn(...)   l.Warnf(...)   l.Error(...) l.Errorf(...)
 l.Print(...)  l.Println(...) l.Printf(...)
@@ -182,7 +180,9 @@ l.Trace(trace string) *Logger      // namespaced sub-logger (shares root config)
 l.Clone(trace ...string) *Logger  // copy (no args) or append trace
 ```
 
-`WithCompress(true)` packs each closed day older than 7 calendar days (today included) into one `<name>.<YYYY-MM-DD>-<hhmmss>.tar.gz`, the date being the archived day and the time of day the moment the sweep ran. It is off by default, only kicks in when `maxage > 7`, and the sweep runs on the next day-crossing write. Retention drops backups and archives by whole calendar day, so a file can linger up to one day past `maxage` but is never removed early.
+Place `WithFile` before `WithMaxAge`, `WithMaxSize`, `WithConsole`, and `WithCompress`. These settings are ignored until a file is configured.
+
+`WithCompress(true)` packs each day outside the most recent seven calendar days (including today) into one `<name>.<YYYY-MM-DD>-<hhmmss>.tar.gz`. It is off by default, only runs when `maxage > 7`, and the sweep runs on the next day-crossing write. Retention drops backups and archives by whole calendar day.
 
 ### Namespace / sub-Logger
 

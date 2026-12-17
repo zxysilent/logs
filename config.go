@@ -62,21 +62,24 @@ func WithSkip(skip int) Option {
 	return func(c *config) { c.skip = skip }
 }
 
-// FileOption is a file-related configuration item for NewFile.
-type FileOption func(*file.Writer)
+// WithFile routes output to a file managed by the Logger.
+// Place WithFile before WithMaxAge, WithMaxSize, WithConsole, and WithCompress.
+func WithFile(path string) Option {
+	return func(c *config) { c.setFile(path) }
+}
 
 // WithMaxAge sets the maximum number of days to retain log files.
-func WithMaxAge(ma int) FileOption { return func(fw *file.Writer) { fw.SetMaxAge(ma) } }
+func WithMaxAge(ma int) Option { return func(c *config) { c.setMaxAge(ma) } }
 
 // WithMaxSize sets the maximum size of a single log file in MiB.
-func WithMaxSize(ms int64) FileOption { return func(fw *file.Writer) { fw.SetMaxSize(ms) } }
+func WithMaxSize(ms int64) Option { return func(c *config) { c.setMaxSize(ms) } }
 
-// WithConsole sets whether to also output to the console.
-func WithConsole(b bool) FileOption { return func(fw *file.Writer) { fw.SetConsole(b) } }
+// WithConsole sets whether file logs are also written to stderr, which defaults to true.
+func WithConsole(b bool) Option { return func(c *config) { c.setConsole(b) } }
 
-// WithCompress sets whether to pack each closed day older than 7 calendar days
-// (today included) into one per-day tar.gz. It requires a max age above 7.
-func WithCompress(b bool) FileOption { return func(fw *file.Writer) { fw.SetCompress(b) } }
+// WithCompress enables daily tar.gz archives for backups outside the seven-day
+// uncompressed window. Archiving runs on a day-crossing write when maxage > 7.
+func WithCompress(b bool) Option { return func(c *config) { c.setCompress(b) } }
 
 // ----- Runtime modification entry (for package-level default instance only) -----
 
