@@ -360,7 +360,7 @@ func TestGenerateCPUProfile(b *testing.T) {
 
 	l := New(discardingWriter{}, WithCaller(true)).Trace("profile.test")
 	// 热身
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		l.With().Str("key", "value").Int("n", i).Info("warmup")
 	}
 

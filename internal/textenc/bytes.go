@@ -18,7 +18,7 @@ func putBytes(dst, s []byte, quote bool) []byte {
 	// Single pass: find the first byte that needs escaping while tracking
 	// whether the slice contains a space/tab (which forces quoting).
 	needQuote := false
-	for i := 0; i < len(s); i++ {
+	for i := range s {
 		b := s[i]
 		if noEscapeTable[b] {
 			if quote && b == ' ' {

@@ -58,8 +58,8 @@ type Writer struct {
 	tk       *time.Ticker
 	mu       sync.Mutex
 	done     chan struct{}
-	closed   int32 // 0 = open, 1 = closed
-	sweeping int32 // 0 = idle, 1 = sweep in progress
+	closed   atomic.Int32 // 0 = open, 1 = closed
+	sweeping atomic.Int32 // 0 = idle, 1 = sweep in progress
 }
 
 func New(path string) *Writer {
@@ -135,7 +135,7 @@ func (w *Writer) Write(p []byte) (n int, err error) {
 		os.Stderr.Write(p)
 	}
 	// Fast path: if already closed, skip locking entirely.
-	if atomic.LoadInt32(&w.closed) != 0 {
+	if w.closed.Load() != 0 {
 		return 0, os.ErrClosed
 	}
 	w.mu.Lock()
@@ -200,10 +200,10 @@ func (w *Writer) rotate() error {
 // sweep compresses eligible backups and removes files beyond retention.
 // Guarded so concurrent day-crossing writes cannot run two sweeps at once.
 func (w *Writer) sweep() {
-	if !atomic.CompareAndSwapInt32(&w.sweeping, 0, 1) {
+	if !w.sweeping.CompareAndSwap(0, 1) {
 		return
 	}
-	defer atomic.StoreInt32(&w.sweeping, 0)
+	defer w.sweeping.Store(0)
 
 	w.mu.Lock()
 	compress := w.compress
@@ -262,8 +262,8 @@ func (w *Writer) archive() {
 			continue
 		}
 		name := e.Name()
-		if strings.HasSuffix(name, ".tmp") {
-			if t, _, err := w.pasename(strings.TrimSuffix(name, ".tmp")); err == nil {
+		if before, ok := strings.CutSuffix(name, ".tmp"); ok {
+			if t, _, err := w.pasename(before); err == nil {
 				temps[w.dayof(t)] = name
 			}
 			continue
@@ -466,7 +466,7 @@ func (w *Writer) flush() error {
 }
 
 func (w *Writer) Close() error {
-	if !atomic.CompareAndSwapInt32(&w.closed, 0, 1) {
+	if !w.closed.CompareAndSwap(0, 1) {
 		return nil
 	}
 	w.tk.Stop()

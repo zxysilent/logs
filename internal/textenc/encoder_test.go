@@ -251,7 +251,7 @@ func TestPutKeyNonEmptyDst(t *testing.T) {
 // TestPut234 covers the fixed-width digit helpers used by PutTime.
 func TestPut234(t *testing.T) {
 	// put2 bounds
-	for v := 0; v < 100; v++ {
+	for v := range 100 {
 		var buf [2]byte
 		put2(buf[:], v)
 		want := fmt.Sprintf("%02d", v)
@@ -260,7 +260,7 @@ func TestPut234(t *testing.T) {
 		}
 	}
 	// put3 bounds
-	for v := 0; v < 1000; v++ {
+	for v := range 1000 {
 		var buf [3]byte
 		put3(buf[:], v)
 		want := fmt.Sprintf("%03d", v)
@@ -269,7 +269,7 @@ func TestPut234(t *testing.T) {
 		}
 	}
 	// put4 bounds
-	for v := 0; v < 10000; v++ {
+	for v := range 10000 {
 		var buf [4]byte
 		put4(buf[:], v)
 		want := fmt.Sprintf("%04d", v)

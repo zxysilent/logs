@@ -1,6 +1,7 @@
 package file
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -165,9 +166,7 @@ func FuzzArchiveNoDataLoss(f *testing.F) {
 		found := map[string]string{}
 		for _, entry := range dirNames(t, dir) {
 			if strings.HasSuffix(entry, archiveSuffix) {
-				for k, v := range readArchive(t, filepath.Join(dir, entry)) {
-					found[k] = v
-				}
+				maps.Copy(found, readArchive(t, filepath.Join(dir, entry)))
 				continue
 			}
 			if strings.HasSuffix(entry, ".log") && entry != "app.log" {

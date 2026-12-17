@@ -26,7 +26,7 @@ func TestTraceId(t *testing.T) {
 
 func TestTraceUniqueness(t *testing.T) {
 	seen := make(map[string]bool, 1000)
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		id := trace()
 		if seen[id] {
 			t.Fatalf("duplicate trace id generated: %s", id)

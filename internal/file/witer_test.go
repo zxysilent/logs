@@ -200,7 +200,7 @@ func TestWriteSizeRotate(t *testing.T) {
 	// 1 MiB cap; write enough to exceed it and force a size-based rotate.
 	w.SetMaxSize(1)
 	chunk := make([]byte, 256*1024)
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		if _, err := w.Write(chunk); err != nil {
 			t.Fatalf("write %d failed: %v", i, err)
 		}
@@ -406,7 +406,7 @@ func TestCompressIdempotent(t *testing.T) {
 	createBackup(t, dir, "app", "old data", oldDay)
 
 	archive := filepath.Join(dir, archiveName(oldDay, testNow))
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		w.sweep()
 	}
 	got := readArchive(t, archive)
@@ -718,13 +718,13 @@ func TestConcurrentWritesWithSweeps(t *testing.T) {
 	w.SetCompress(true)
 
 	oldDay := testNow.AddDate(0, 0, -9)
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		createBackup(t, dir, "app", "old payload", oldDay.Add(time.Duration(i)*time.Minute))
 	}
 
 	errCh := make(chan error, 512)
 	var wg sync.WaitGroup
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
@@ -733,7 +733,7 @@ func TestConcurrentWritesWithSweeps(t *testing.T) {
 				date = "2026-03-14"
 			}
 			line := []byte("time=" + date + "T00:00:00 concurrent\n")
-			for j := 0; j < 40; j++ {
+			for range 40 {
 				if _, err := w.Write(line); err != nil {
 					errCh <- err
 					return
@@ -741,11 +741,11 @@ func TestConcurrentWritesWithSweeps(t *testing.T) {
 			}
 		}(i)
 	}
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for j := 0; j < 10; j++ {
+			for range 10 {
 				w.sweep()
 			}
 		}()

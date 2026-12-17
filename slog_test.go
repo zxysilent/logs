@@ -418,11 +418,11 @@ func TestSlogHandlerConcurrent(t *testing.T) {
 	const entries = 100
 
 	var wg sync.WaitGroup
-	for worker := 0; worker < workers; worker++ {
+	for worker := range workers {
 		wg.Add(1)
 		go func(id int) {
 			defer wg.Done()
-			for i := 0; i < entries; i++ {
+			for i := range entries {
 				logger.Info("parallel", "worker", id, "entry", i)
 			}
 		}(worker)

@@ -217,15 +217,15 @@ func TestConfigWithFile(t *testing.T) {
 
 // ---------------------------------------------------------------------------------------------------Parallel
 type blackholeStream struct {
-	writeCount uint64
+	writeCount atomic.Uint64
 }
 
 func (s *blackholeStream) WriteCount() uint64 {
-	return atomic.LoadUint64(&s.writeCount)
+	return s.writeCount.Load()
 }
 
 func (s *blackholeStream) Write(p []byte) (int, error) {
-	atomic.AddUint64(&s.writeCount, 1)
+	s.writeCount.Add(1)
 	return len(p), nil
 }
 func BenchmarkParallel(b *testing.B) {
@@ -441,7 +441,7 @@ func TestWriter(t *testing.T) {
 	SetFile(path)
 	SetConsole(false)
 	SetCaller(true)
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		With().Int("idx", i).Debug()
 		With().Int("idx", i).Debug("debug")
 		With().Int("idx", i).Debugf("debugf")
@@ -1214,14 +1214,14 @@ func TestPutflNil(t *testing.T) {
 // the same object to two owners.
 func TestFielderPoolStaysClean(t *testing.T) {
 	l := New(io.Discard, WithCaller(false))
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		l.With().Int("n", i).Info("x")
 		l.With().Str("s", "v").Group().Info("y")
 	}
 
 	seen := make(map[*fielder]bool, 8)
 	held := make([]*fielder, 0, 8)
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		fl := getfl()
 		if seen[fl] {
 			t.Fatalf("pool handed out the same fielder twice")
@@ -1373,11 +1373,11 @@ func TestNewLoggerConcurrentOutput(t *testing.T) {
 	const entries = 100
 
 	var wg sync.WaitGroup
-	for worker := 0; worker < workers; worker++ {
+	for worker := range workers {
 		wg.Add(1)
 		go func(id int) {
 			defer wg.Done()
-			for entry := 0; entry < entries; entry++ {
+			for entry := range entries {
 				logger.Info("parallel", id, entry)
 			}
 		}(worker)
@@ -1708,15 +1708,15 @@ func TestLoggerConcurrent(t *testing.T) {
 	const goroutines = 50
 	const writes = 1000
 	done := make(chan struct{})
-	for i := 0; i < goroutines; i++ {
+	for range goroutines {
 		go func() {
-			for j := 0; j < writes; j++ {
+			for range writes {
 				l.Info("concurrent")
 			}
 			done <- struct{}{}
 		}()
 	}
-	for i := 0; i < goroutines; i++ {
+	for range goroutines {
 		<-done
 	}
 }
